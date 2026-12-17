@@ -1,0 +1,19 @@
+function migrateNewjaisaTestSheet(){return njRunLocked_('Migration',()=>{
+ const ss=SpreadsheetApp.getActiveSpreadsheet(); if(!ss||ss.getId()!==NJ_TEST_VENDOR.SOURCE_ID)throw new Error('Wrong test spreadsheet');
+ if(isAutomationArmed_())throw new Error('Pause automation first');
+ const sh=ss.getSheetByName('Sheet1');
+ const old=['Acknowledgment Sent At','Cost','Spare part details','Approval Sent','Approval received','Technicians','Case Status','Photo Folder','Quantity','Vendor Quotation'];
+ const next=[old[9],old[8],...old.slice(0,8)];
+ const actual=sh.getRange(1,22,1,10).getDisplayValues()[0].map(norm_).join('|');
+ if(actual!==next.map(norm_).join('|')){
+ if(actual!==old.map(norm_).join('|')||sh.getLastColumn()!==31)throw new Error('Unexpected layout; no migration');
+ const backup=sh.copyTo(ss).setName('Backup_'+Date.now()); Logger.log(backup.getName());
+ sh.moveColumns(sh.getRange('AE:AE'),22);sh.moveColumns(sh.getRange('AE:AE'),23);
+ }
+ validateLayout_(sh);
+ sh.getRange('W2:W').setDataValidation(SpreadsheetApp.newDataValidation().requireFormulaSatisfied('=OR(W2="",AND(ISNUMBER(W2),W2>=1,MOD(W2,1)=0))').setAllowInvalid(false).build());
+ sh.getRange('V2:V').setDataValidation(SpreadsheetApp.newDataValidation().requireValueInList(['Get Quotation'],true).setAllowInvalid(false).build());
+ const vendor=SpreadsheetApp.openById(NJ_TEST_VENDOR.VENDOR_ID).getSheets().find(s=>s.getSheetId()===0);
+ vendor.getRange('G2:G').setDataValidation(SpreadsheetApp.newDataValidation().requireValueInList(['Place Order','Reject'],true).setAllowInvalid(false).build());
+ njNotice_('Migration','SUCCESS','','Layout verified');
+});}
